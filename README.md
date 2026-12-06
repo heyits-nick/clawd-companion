@@ -4,6 +4,8 @@ A little orange pixel critter that lives on your Windows desktop: a desktop pet 
 
 > Unofficial fan project. Not affiliated with or endorsed by Anthropic.
 
+![Clawd Companion demo: jetpack minimize, slam-dunk close, Magneto resize, Super Saiyan, old age, web surfing, weather, hoops and air hockey](docs/demo.gif)
+
 **Needs:** Windows 10/11 and Node.js 18+. The window watcher compiles with the C# compiler that ships with Windows (.NET Framework 4).
 
 **Run:** double-click `start.cmd`. The first run installs Electron and builds `helper\winwatch.exe`. Quit from the tray icon.
