@@ -6,6 +6,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
+using System.Windows.Automation;
 using System.Windows.Forms;
 
 static class WinWatch
@@ -34,21 +35,76 @@ static class WinWatch
     [DllImport("kernel32.dll")] static extern IntPtr GetModuleHandle(string name);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
+    [DllImport("user32.dll")] static extern short GetKeyState(int vk);
+    [DllImport("user32.dll")] static extern IntPtr GetKeyboardLayout(uint tid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int ToUnicodeEx(uint vk, uint scan, byte[] state, StringBuilder buf, int cap, uint flags, IntPtr hkl);
     static KbProc kbProc; // static so the GC never collects the callback
-    static int lastKeyTick;
     static string lastExe = "";
-    // Only reports THAT a key was pressed, never which key.
+
+    // Keys: the typed character goes to the overlay only, to fly out of the critter's keyboard; nothing is stored.
+    // Never sent: shortcuts (Ctrl/Alt/Win), keys typed into password boxes, or into password managers and sign-in prompts.
+    static volatile bool secret = true; // focus is in a password box, or not known yet: fail closed
+    static volatile bool vault;          // a password manager or Windows sign-in prompt is in front
+    static readonly string[] Vaults = { "keepass", "keepassxc", "1password", "bitwarden", "lastpass", "dashlane", "credentialuibroker", "consent", "logonui", "lockapp" };
+    static readonly Queue<KeyValuePair<int, string>> keys = new Queue<KeyValuePair<int, string>>(); // hook and timer share the main thread
+    static System.Windows.Forms.Timer keyTimer;
+    const int Hold = 150; // ms each key waits, so a focus change into a password box lands before its first letter goes out
+
     static IntPtr OnKey(int code, IntPtr w, IntPtr l)
     {
-        if (code >= 0 && (w.ToInt32() == 0x100 || w.ToInt32() == 0x104) && Environment.TickCount - lastKeyTick > 40)
-        { lastKeyTick = Environment.TickCount; outw.WriteLine("{\"t\":\"key\"}"); }
+        if (code >= 0 && (w.ToInt32() == 0x100 || w.ToInt32() == 0x104))
+        {
+            string ch = null; try { ch = Typed(l); } catch (Exception) { }
+            keys.Enqueue(new KeyValuePair<int, string>(Environment.TickCount, ch)); keyTimer.Enabled = true;
+        }
         return CallNextHookEx(IntPtr.Zero, code, w, l);
+    }
+    static string Typed(IntPtr l)
+    {
+        if (secret || vault) return null;
+        if (GetAsyncKeyState(0x11) < 0 || GetAsyncKeyState(0x12) < 0 || GetAsyncKeyState(0x5B) < 0 || GetAsyncKeyState(0x5C) < 0) return null;
+        var st = new byte[256];
+        if (GetAsyncKeyState(0x10) < 0) st[0x10] = 0x80;
+        if ((GetKeyState(0x14) & 1) != 0) st[0x14] = 1; // shortcut: Caps Lock is read from this thread's key state and can be stale; track the toggle in the hook if letters show the wrong case
+        uint pid; IntPtr hkl = GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), out pid));
+        var sb = new StringBuilder(8);
+        if (ToUnicodeEx((uint)Marshal.ReadInt32(l, 0), (uint)Marshal.ReadInt32(l, 4), st, sb, 8, 4, hkl) != 1) return null; // 4: leave dead-key state alone
+        char c = sb[0];
+        return char.IsControl(c) || char.IsWhiteSpace(c) ? null : c.ToString();
+    }
+    static void FlushKeys()
+    {
+        while (keys.Count > 0 && Environment.TickCount - keys.Peek().Key >= Hold)
+        {
+            string ch = keys.Dequeue().Value;
+            outw.WriteLine(ch == null || secret || vault ? "{\"t\":\"key\"}" : "{\"t\":\"key\",\"ch\":\"" + Esc(ch) + "\"}");
+        }
+        keyTimer.Enabled = keys.Count > 0;
+    }
+    // UI Automation says whether the focused box is a password box. If it can't answer, letters stay hidden.
+    static void WatchFocus()
+    {
+        try
+        {
+            Check(AutomationElement.FocusedElement);
+            Automation.AddAutomationFocusChangedEventHandler((s, e) => Check(s as AutomationElement));
+        }
+        catch (Exception) { secret = true; }
+    }
+    static void Check(AutomationElement el)
+    {
+        secret = true;
+        bool pw = true;
+        try { pw = el == null || (bool)el.GetCurrentPropertyValue(AutomationElement.IsPasswordProperty); } catch (Exception) { }
+        secret = pw;
     }
     static void Foreground(IntPtr h)
     {
         uint pid; GetWindowThreadProcessId(h, out pid);
         if (pid == parentPid || pid == selfPid || pid == 0) return;
         string exe = ""; try { exe = System.Diagnostics.Process.GetProcessById((int)pid).ProcessName.ToLowerInvariant(); } catch (Exception) { }
+        vault = exe.Length == 0 || Array.IndexOf(Vaults, exe) >= 0;
         if (exe.Length > 0 && exe != lastExe) { lastExe = exe; outw.WriteLine("{\"t\":\"foreground\",\"exe\":\"" + Esc(exe) + "\"}"); }
     }
 
@@ -148,10 +204,13 @@ static class WinWatch
         outw = TextWriter.Synchronized(sw);
         enumProc = (h, l) => { Track(h); return true; };
         EnumWindows(enumProc, IntPtr.Zero);
+        Foreground(GetForegroundWindow()); // know the app in front before the first key
         proc = OnEvent;
         uint[][] ranges = { new uint[] { 0x0003, 0x0003 }, new uint[] { 0x000A, 0x000B }, new uint[] { 0x0016, 0x0017 }, new uint[] { 0x8001, 0x8003 }, new uint[] { 0x800B, 0x800C } };
         foreach (var r in ranges) SetWinEventHook(r[0], r[1], IntPtr.Zero, proc, 0, 0, 0x0002); // OUTOFCONTEXT | SKIPOWNPROCESS
+        keyTimer = new System.Windows.Forms.Timer(); keyTimer.Interval = 25; keyTimer.Tick += (s, e) => FlushKeys();
         kbProc = OnKey; SetWindowsHookEx(13, kbProc, GetModuleHandle(null), 0); // WH_KEYBOARD_LL
+        var ft = new Thread(WatchFocus); ft.IsBackground = true; ft.SetApartmentState(ApartmentState.MTA); ft.Start(); // UIA wants a non-UI thread
         var timer = new System.Windows.Forms.Timer();
         timer.Interval = 700; timer.Tick += (s, e) => Power(); timer.Start(); Power();
         var th = new Thread(() => { try { string l; while ((l = Console.In.ReadLine()) != null) if (l.Trim() == "dictate") Dictate(); } catch (Exception) { } Environment.Exit(0); });

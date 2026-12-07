@@ -6,7 +6,7 @@ Made by Nikhil Shankar ([@heyits-nick](https://github.com/heyits-nick)).
 
 > Unofficial fan project. Not affiliated with or endorsed by Anthropic.
 
-![Clawd Companion demo: jetpack minimize, slam-dunk close, Magneto resize, Super Saiyan, old age, web surfing, weather, hoops and air hockey](docs/demo.gif)
+![Clawd Companion demo: jetpack minimize, slam-dunk close and air hockey, then a grid of 16 more: Super Saiyan, getting weak, Claude alert, surfing, typing along, thinking, working, compacting, limit wall, energy drink, window resize, old age, angry, hoops, weather and chilling](docs/demo.gif)
 
 **Needs:** Windows 10/11 and Node.js 18+. The window watcher compiles with the C# compiler that ships with Windows (.NET Framework 4).
 
@@ -19,12 +19,12 @@ Made by Nikhil Shankar ([@heyits-nick](https://github.com/heyits-nick)).
 | Resize a window | Teleports to the other side and "resizes" it with magnetic mind powers |
 | Plug in the charger | Super Saiyan aura for 10 s |
 | Unplug the charger | Turns old (beard, cane) for 10 s |
-| Type anywhere | Types along on its tiny keyboard |
+| Type anywhere | Types along on its tiny keyboard, and the letters you type fly out of it (hidden in password boxes; turn off with *Show the keys I type*) |
 | Switch to Chrome | Surfs a wave across the screen for 6 s (at most every 20 s) |
 | Drag it | Hangs from your cursor, drops when you let go |
 | Click it 4x fast | Gets angry |
 | Right-click it → What's the weather? | Temp / humidity / wind card + outfit (jacket under 62°F, shorts over 76°F, hoodie between) |
-| Right-click it / tray icon | Menu: weather, Hoops, Air Hockey, size, movement, chill, quota alerts, test each animation, sound on/off |
+| Right-click it / tray icon | Menu: weather, Hoops, Air Hockey, size, movement, chill, quota alerts, test each animation, sound on/off, show the keys I type |
 | Drop it anywhere (Movement: *Stay where I put it*) | Stays put: sides, top, middle. A fast throw still drops it |
 | Leave it alone for 20 s | Chills: hot tub with a drink, beach chair tanning, or putting golf (menu toggle) |
 
@@ -62,8 +62,8 @@ Weather uses [Open-Meteo](https://open-meteo.com) (no API key). The location is 
 
 ## How it's built
 - `main.js`: transparent click-through overlay, tray, weather fetch, spawns the watcher.
-- `helper/winwatch.cs` → `winwatch.exe`: Windows event hooks (minimize, close, resize, foreground app, keypress *count only, never which key*, AC power). `start.cmd` builds it; manual rebuild:
-  `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /out:helper\winwatch.exe /r:System.Windows.Forms.dll helper\winwatch.cs`
+- `helper/winwatch.cs` → `winwatch.exe`: Windows event hooks (minimize, close, resize, foreground app, keypresses, AC power). The typed letter is passed only to the overlay to draw it, never stored or sent anywhere. It is left out for shortcuts (Ctrl/Alt/Win), for password boxes (via UI Automation; if that can't tell, letters stay hidden) and while a password manager or Windows sign-in prompt is in front. *Show the keys I type* in the menu turns letters off entirely. Known gap: a terminal password prompt (ssh, sudo) looks like normal typing, so turn the option off before typing one while screen sharing. `start.cmd` builds it (and rebuilds it after a `git pull` changes the source); manual rebuild:
+  `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /out:helper\winwatch.exe /r:System.Windows.Forms.dll /r:C:\Windows\Microsoft.NET\Framework64\v4.0.30319\WPF\UIAutomationClient.dll /r:C:\Windows\Microsoft.NET\Framework64\v4.0.30319\WPF\UIAutomationTypes.dll helper\winwatch.cs`
 - `renderer/core.js`: engine, critter, particles, input, drag, placement, sizes. `renderer/app.js`: event → action routing and priorities. `renderer/buttons.js`: the three buttons. `renderer/sfx.js`: WebAudio chiptune sounds.
 - `clawd-bridge/`: the Claude Code mod (`hooks/register.ts`) that posts session events to the local event server in `main.js`.
 - One file per animation/game in `renderer/anims/` and `renderer/games/`. Module contract: `CONTRACT.md`.

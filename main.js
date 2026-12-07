@@ -12,7 +12,7 @@ const PORT = 47321; // the clawd-bridge mod POSTs Claude events here
 let win, tray, helper, info, bounds;
 
 // ---------- settings (persisted in userData/settings.json) ----------
-const DEFAULTS = { size: 'M', mode: 'roam', chill: true, quotaAlertFrom: 80, threadOpen: 'app', sound: true, home: null };
+const DEFAULTS = { size: 'M', mode: 'roam', chill: true, quotaAlertFrom: 80, threadOpen: 'app', sound: true, showKeys: true, home: null };
 let settingsFile, settings = { ...DEFAULTS };
 function loadSettings() {
   settingsFile = path.join(app.getPath('userData'), 'settings.json');
@@ -70,6 +70,7 @@ const menuItems = () => [
   { label: 'Quota alerts from', submenu: [50, 60, 70, 75, 80, 85, 90, 95].map(p => radio(`${p}% (then every 5%)`, 'quotaAlertFrom', p)) },
   { label: 'Open Claude threads in', submenu: [radio('Claude app', 'threadOpen', 'app'), radio('Terminal', 'threadOpen', 'terminal')] },
   { label: 'Sound', type: 'checkbox', checked: settings.sound, click: (m) => setSetting('sound', m.checked) },
+  { label: 'Show the keys I type', type: 'checkbox', checked: settings.showKeys, click: (m) => setSetting('showKeys', m.checked) },
   { label: 'Test animations', submenu: tests.map(n => ({ label: n, click: () => send('cmd', 'test:' + n) })) },
   { type: 'separator' },
   { label: 'Quit', click: () => app.quit() }
@@ -179,14 +180,16 @@ function startHelper() {
   if (!fs.existsSync(exe)) return console.log('helper missing:', exe);
   helper = spawn(exe, [String(process.pid)], { stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true });
   let buf = '';
+  helper.stdout.setEncoding('utf8'); // keeps a typed letter like é whole when it straddles two chunks
   helper.stdout.on('data', (chunk) => {
-    buf += chunk.toString();
+    buf += chunk;
     let i;
     while ((i = buf.indexOf('\n')) >= 0) {
       const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
       if (!line) continue;
       let ev; try { ev = JSON.parse(line); } catch { continue; }
       if (ev.t === 'foreground') { fgExe = ev.exe; raise(); }
+      if (ev.t === 'key' && !settings.showKeys) delete ev.ch;
       if (ev.t === 'dictate') { send('sys', { t: 'say', text: ev.ok ? 'Listening… 🎙' : 'Click the mic in Claude 🎙' }); continue; }
       if (ev.rect) { // physical px -> overlay-local DIP
         const r = screen.screenToDipRect(null, { x: ev.rect[0], y: ev.rect[1], width: ev.rect[2] - ev.rect[0], height: ev.rect[3] - ev.rect[1] });

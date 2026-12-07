@@ -4,7 +4,7 @@ SM.registerAction('working', (params) => {
   const C = SM.critter, E = SM.ease, P = Math.PI;
   let now = 0, tWrap = -1, wk = 0, tapN = 0, nextTap = 0.3, nextGlyph = 1, pressL = -9, pressR = -9;
   const glyphs = [];
-  const geom = () => { const u = SM.u(), g = SM.groundY(); return { u, g, lw: 11 * u, lh: 3 * u }; };
+  const geom = () => { const u = SM.u(), g = C.y; return { u, g, lw: 11 * u, lh: 3 * u }; };
 
   return {
     update(dt, t) {

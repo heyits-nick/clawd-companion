@@ -1,9 +1,11 @@
 // 'typing': the critter types along on a tiny keyboard whenever the user types.
 (() => {
   let lastKey = -99, count = 0;
-  SM.on('key', () => { lastKey = SM.time; count++; });
+  const chars = []; // what was typed, in order; null for keys with no letter (space, enter) or hidden ones (password fields)
+  // a letter is kept only until the critter's finger hits a key for it; nothing is held while another action plays
+  SM.on('key', (ev) => { lastKey = SM.time; count++; if (SM.current() !== 'typing') chars.length = 0; chars.push((ev && ev.ch) || null); if (chars.length > 64) chars.shift(); });
 
-  const COLS = 9, ROWS = 3, GLYPHS = 'asdfjkl;qwertyuiop0123#@$%<>{}/*+=_';
+  const COLS = 9, ROWS = 3;
   const GCOL = ['#ffe27a', '#8ff0c0', '#8fd0ff', '#ff9ec7', '#ffffff'];
 
   SM.registerAction('typing', (params) => {
@@ -17,7 +19,7 @@
 
     const geom = () => {
       const u = SM.u(), w = 26 * u, h = 5 * u;
-      return { u, w, h, l: C.x - w / 2, top: SM.groundY() - h, kw: (w - 1 * u) / COLS, kh: (h - 1 * u) / ROWS };
+      return { u, w, h, l: C.x - w / 2, top: C.y - h, kw: (w - 1 * u) / COLS, kh: (h - 1 * u) / ROWS };
     };
     const keyPos = (g, r, c) => ({ x: g.l + 0.5 * g.u + (c + 0.5) * g.kw, y: g.top + 0.5 * g.u + (r + 0.5) * g.kh });
 
@@ -27,8 +29,8 @@
       const k = keyPos(g, r, c);
       keyT[r * COLS + c] = t; Object.assign(side[s], { t, x: k.x, y: k.y });
       times.push(t);
-      glyphs.push({ x: k.x, y: g.top - 4, vx: SM.rand(-25, 25), t: 0, ch: GLYPHS[Math.floor(SM.rand(0, GLYPHS.length))], col: GCOL[Math.floor(SM.rand(0, GCOL.length))] });
-      SM.sfx('type', { vol: 0.5, pitch: SM.rand(0.9, 1.25) });
+      const ch = chars.shift(); // the letter the user actually typed; nothing flies out for keys without one
+      if (ch) glyphs.push({ x: k.x, y: g.top - 4, vx: SM.rand(-25, 25), t: 0, ch, col: GCOL[Math.floor(SM.rand(0, GCOL.length))] });
     }
     const rate = (t) => { while (times.length && t - times[0] > 0.8) times.shift(); return times.length / 0.8; };
     const pressAmt = (s, t) => { const a = t - s.t; return a < 0 ? 0 : a < 0.08 ? a / 0.08 : Math.max(0, 1 - (a - 0.08) / 0.12); };
@@ -69,8 +71,8 @@
       drawFront(ctx) {
         const g = geom(), u = g.u, sc = this.sc || 0;
         if (sc > 0.01) {
-          ctx.save(); ctx.translate(C.x, SM.groundY()); ctx.scale(sc, sc); ctx.translate(-C.x, -SM.groundY());
-          ctx.fillStyle = '#12121a'; ctx.fillRect(g.l - 0.5 * u, SM.groundY() - 0.2 * u, g.w + u, 0.7 * u); // shadow
+          ctx.save(); ctx.translate(C.x, C.y); ctx.scale(sc, sc); ctx.translate(-C.x, -C.y);
+          ctx.fillStyle = '#12121a'; ctx.fillRect(g.l - 0.5 * u, C.y - 0.2 * u, g.w + u, 0.7 * u); // shadow
           ctx.fillStyle = '#cfd2dc'; ctx.fillRect(g.l, g.top, g.w, g.h);
           ctx.fillStyle = '#9094a6'; ctx.fillRect(g.l, g.top + g.h - 0.5 * u, g.w, 0.5 * u);
           for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
@@ -92,5 +94,5 @@
         ctx.globalAlpha = 1;
       },
     };
-  }, { test: () => { let next = 0; return { simulate: (t) => { if (t < 1.5 && t >= next) { next = t + 0.12; SM.emit('key'); } } }; } });
+  }, { test: () => { let next = 0, i = 0; const word = 'hello claude'; return { simulate: (t) => { if (t < 1.5 && t >= next) { next = t + 0.12; SM.emit('key', { ch: word[i++ % word.length].trim() || null }); } } }; } });
 })();

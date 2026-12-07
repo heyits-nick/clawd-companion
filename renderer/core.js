@@ -194,6 +194,8 @@
   const actions = {}; let cur = null; const effects = [];
   SM.registerAction = (name, factory, opts = {}) => { actions[name] = { factory, opts }; };
   SM.current = () => cur && cur.name;
+  // in the user's hand, flying from a throw, or floating back to where it was parked: start nothing until it settles
+  SM.moving = () => !!drag || (!cur && (!C.onGround || Math.abs(C.y - SM.groundY()) > 2 || (SM.parked() && Math.abs(SM.home.x - C.x) > 2)));
   SM.hasAction = (n) => !!actions[n];
   SM.currentInst = () => cur && cur.inst;
   function endCur() {

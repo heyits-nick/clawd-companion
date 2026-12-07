@@ -12,7 +12,7 @@
   let shown = null; // params of the notify card on screen
   function start(name, params) { if (name === 'notify') shown = params; SM.run(name, params); }
   function runIf(name, params, p = prio(name)) {
-    if (SM.isModal()) return false;
+    if (SM.isModal() || SM.moving()) return false; // queued alerts wait until it settles
     const cur = SM.current();
     if (cur && prio(cur) > p) return false;
     start(name, params); return true;
@@ -107,13 +107,13 @@
       if (was === false && ev.ac === true) runIf('saiyan', {});
       else if (was === true && ev.ac === false) runIf('oldage', {});
     }
-    else if (ev.t === 'key') { if (!SM.current() || SM.current() === 'chill') SM.run('typing', {}); }
+    else if (ev.t === 'key') { if (!SM.moving() && (!SM.current() || SM.current() === 'chill')) SM.run('typing', {}); }
     else if (ev.t === 'foreground' && ev.exe === 'chrome' && SM.time - lastSurf > 20) { lastSurf = SM.time; runIf('surf', {}); } // 20 s cooldown
   });
 
   // ---------- background loop: queued alerts, working, quota resets, chill ----------
   setInterval(() => {
-    if (SM.isModal() || SM.testMode) return;
+    if (SM.isModal() || SM.testMode || SM.moving()) return;
     const now = Date.now();
     for (const k in S.quota) { // a window whose reset time passed is fresh again
       const q = S.quota[k], at = q.resetsAt && (typeof q.resetsAt === 'number' ? q.resetsAt * 1000 : Date.parse(q.resetsAt));

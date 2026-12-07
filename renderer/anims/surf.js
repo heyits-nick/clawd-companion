@@ -4,30 +4,36 @@
   const BOARD = ['#ff4f8b', '#ffd23a', '#3ad1ff'];
 
   SM.registerAction('surf', () => {
-    const C = SM.critter, W = SM.W, H = Math.min(85, SM.H * 0.12) /* half height, per user */, fy = SM.groundY(); // the critter's level: it may be parked mid-screen
-    const x0 = C.x, y0 = C.y, startX = W * 0.12, endX = W * 0.82;
+    const C = SM.critter, W = SM.W, fy = SM.groundY(), parked = SM.parked(); // the critter's level: it may be parked mid-screen
+    // parked (often high up, over other windows): a small patch of sea around it, not a band across the whole screen
+    const span = parked ? Math.min(W, 520) : W, lo = parked ? SM.clamp(C.x - span / 2, 0, W - span) : 0, hi = lo + span;
+    const H = parked ? 60 : Math.min(85, SM.H * 0.12) /* half height, per user */, sx = parked ? 0.5 : 1, BOT = fy + 90;
+    const x0 = C.x, y0 = C.y, startX = lo + span * 0.12, endX = lo + span * 0.82;
+    const lift = (h, y) => Math.min(h, Math.max(20, y - 80)); // jumps stay on screen when it's parked near the top
     let T = 0, k = 0, drop = 0, crestX = startX - 60, loop = null, said = false, landed = false, trickSnd = false, offSnd = false;
     let sprayT = 0, hop = null; // hop: {ax, ay, bx, by}
-    const icons = Array.from({ length: Math.max(8, Math.round(W / 140)) }, (_, i) => ({
-      fx: (i + Math.random() * 0.6) / Math.max(8, Math.round(W / 140)), kind: i % 4, ph: Math.random() * 6, d: SM.rand(18, 60),
-    }));
+    const nIcons = Math.max(parked ? 4 : 8, Math.round(span / 140));
+    const icons = Array.from({ length: nIcons }, (_, i) => ({ fx: (i + Math.random() * 0.6) / nIcons, kind: i % 4, ph: Math.random() * 6, d: SM.rand(18, 60) }));
 
     // water surface height at x (y coordinate)
     const surf = (x, ph = 0) => {
-      const dx = x - crestX, g = Math.exp(-Math.pow(dx / (dx > 0 ? 170 : 320), 2));
-      return fy + drop - H * k * (0.38 + 0.62 * g) + 6 * Math.sin(x * 0.018 - T * 3 + ph) + 3 * Math.sin(x * 0.05 + T * 5 + ph);
+      const dx = x - crestX, g = Math.exp(-Math.pow(dx / ((dx > 0 ? 170 : 320) * sx), 2));
+      const y = fy + drop - H * k * (0.38 + 0.62 * g) + 6 * Math.sin(x * 0.018 - T * 3 + ph) + 3 * Math.sin(x * 0.05 + T * 5 + ph);
+      if (!parked) return y;
+      let e = Math.min(1, (x - lo) / 80, (hi - x) / 80); if (e <= 0) return BOT; // the patch tapers to nothing at its edges
+      e = e * e * (3 - 2 * e); return BOT - (BOT - y) * e;
     };
     const boardPos = () => {
-      const x = SM.clamp(crestX + 70 + 55 * Math.sin(T * 2.3), 30, W - 30);
+      const x = SM.clamp(crestX + 70 + 55 * Math.sin(T * 2.3), lo + 30, hi - 30);
       const y = surf(x) - 4, slope = (surf(x + 12) - surf(x - 12)) / 24;
       return { x, y, a: Math.atan(slope) };
     };
     let bp = { x: startX, y: fy, a: 0 }, boardA = 0, bd = { x: startX, y: fy, a: 0 }; // bd = where the board is drawn
 
     function waterLayer(g, ph, yOff, fill) {
-      g.fillStyle = fill; g.beginPath(); g.moveTo(-10, SM.H);
-      for (let x = -10; x <= W + 10; x += 8) g.lineTo(x, Math.round((surf(x, ph) + yOff) / 4) * 4); // stepped = pixel look
-      g.lineTo(W + 10, SM.H); g.closePath(); g.fill();
+      g.fillStyle = fill; g.beginPath(); g.moveTo(lo - 10, SM.H);
+      for (let x = lo - 10; x <= hi + 10; x += 8) g.lineTo(x, Math.round((surf(x, ph) + yOff) / 4) * 4); // stepped = pixel look
+      g.lineTo(hi + 10, SM.H); g.closePath(); g.fill();
     }
 
     function icon(g, kind, x, y) {
@@ -59,7 +65,7 @@
         bp.x = target.x; bp.y = target.y; boardA = SM.lerp(boardA, target.a, Math.min(1, dt * 8));
 
         if (t < RISE) { // hop from wherever we are onto the board as the wave arrives
-          const f = SM.ease.inOutQuad(t / RISE), q = SM.arc(x0, y0, bp.x, bp.y, 90, f);
+          const f = SM.ease.inOutQuad(t / RISE), q = SM.arc(x0, y0, bp.x, bp.y, lift(90, Math.min(y0, bp.y)), f);
           C.x = q.x; C.y = q.y; p.tilt = 0; bd = { x: bp.x, y: bp.y, a: boardA }; p.armL = { a: -2.4, len: 3 }; p.armR = { a: -0.7, len: 3 };
           return false;
         }
@@ -68,7 +74,7 @@
         if (t < OFF) {
           let air = 0, spin = 0;
           if (t > TRICK && t < TRICK + TRICK_LEN) { // aerial spin trick
-            const f = (t - TRICK) / TRICK_LEN; air = Math.sin(f * Math.PI) * 130; spin = SM.ease.inOutCubic(f) * Math.PI * 2;
+            const f = (t - TRICK) / TRICK_LEN; air = Math.sin(f * Math.PI) * lift(130, bp.y); spin = SM.ease.inOutCubic(f) * Math.PI * 2;
             if (!trickSnd) { trickSnd = true; SM.sfx('jump'); SM.say('Woo!', 900); }
           } else if (trickSnd && t >= TRICK + TRICK_LEN) { trickSnd = false; SM.sfx('splash');
             SM.fx.burst(bp.x, bp.y, 22, { color: '#ffffff', size: 4, minSpeed: 150, maxSpeed: 360, life: 0.7, gravity: 900, shape: 'sq' }); }
@@ -84,8 +90,8 @@
           return false;
         }
         // hop off onto the floor while the wave drains away
-        if (!hop) { hop = { ax: C.x, ay: C.y, bx: SM.clamp(C.x + (C.x > W / 2 ? -90 : 90), 40, W - 40) }; SM.sfx('jump'); }
-        const f = SM.clamp((t - OFF) / 0.75, 0, 1), q = SM.arc(hop.ax, hop.ay, hop.bx, fy, 100, f);
+        if (!hop) { hop = { ax: C.x, ay: C.y, bx: parked ? SM.home.x : SM.clamp(C.x + (C.x > W / 2 ? -90 : 90), 40, W - 40) }; SM.sfx('jump'); } // parked: straight back to its spot
+        const f = SM.clamp((t - OFF) / 0.75, 0, 1), q = SM.arc(hop.ax, hop.ay, hop.bx, fy, lift(100, Math.min(hop.ay, fy)), f);
         C.x = q.x; C.y = q.y; p.tilt = SM.lerp(p.tilt, 0, Math.min(1, dt * 10)); p.armL = { a: -2.5, len: 3 }; p.armR = { a: -0.6, len: 3 };
         if (f >= 1 && !offSnd) { offSnd = true; SM.sfx('land'); p.squash = 0.8; }
         bd = { x: bd.x, y: surf(bd.x) - 4, a: bd.a }; // board sinks away with the wave
@@ -95,14 +101,14 @@
       drawBehind(g) {
         if (k <= 0) return;
         g.save();
-        g.beginPath(); g.rect(0, 0, W, fy + 90); g.clip(); // a band of sea at the critter's level, not a flooded screen
+        g.beginPath(); g.rect(lo, 0, span, BOT); g.clip(); // sea at the critter's level, not a flooded screen
         waterLayer(g, 2.1, -18, '#1b6fa8');        // back swell
         const grd = g.createLinearGradient(0, fy - H, 0, fy + 40);
         grd.addColorStop(0, '#2fc4d8'); grd.addColorStop(1, '#0f4f8a');
         waterLayer(g, 0, 0, grd);                  // main face
         // floating web flotsam
         for (const ic of icons) {
-          const x = ((ic.fx * W - T * 35) % (W + 80) + W + 80) % (W + 80) - 40;
+          const x = lo + ((ic.fx * span - T * 35) % (span + 80) + span + 80) % (span + 80) - 40;
           icon(g, ic.kind, x, surf(x) + ic.d + Math.sin(T * 3 + ic.ph) * 5);
         }
         waterLayer(g, 4.2, 55, 'rgba(10,60,110,0.85)'); // deep front band

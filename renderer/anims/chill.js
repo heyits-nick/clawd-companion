@@ -192,7 +192,7 @@
       update(dt, t) { T = t; fade = Math.min(1, t / 0.6); V[0](dt); return t >= TOTAL; },
       drawBehind: layer(V[1]),
       drawFront: layer(V[2]),
-      end() { C.tint = null; p.tilt = 0; },
+      end() { C.tint = null; p.tilt = 0; C.y = gy; }, // interrupted mid-hop or lounging: feet back on the ground
     };
   }, { test: () => ({ variant: 'hottub' }) });
 })();
