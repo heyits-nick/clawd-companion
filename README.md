@@ -72,5 +72,7 @@ Weather uses [Open-Meteo](https://open-meteo.com) (no API key). The location is 
 ## Contributing
 Want to improve it or add a feature (a new animation, a game, Mac/Linux support, more Claude events)? Pull requests are welcome, and I'd be happy to look into them. For something big, open an issue first so we can talk it through. To add an animation, follow `CONTRACT.md` and preview it with the `--test` command above.
 
+If you use it or like it, don't forget to star the repo ⭐
+
 ## License
 [MIT](LICENSE) © 2026 Nikhil Shankar
