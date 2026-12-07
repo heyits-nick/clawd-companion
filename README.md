@@ -22,7 +22,37 @@ A little orange pixel critter that lives on your Windows desktop: a desktop pet 
 | Drag it | Hangs from your cursor, drops when you let go |
 | Click it 4x fast | Gets angry |
 | Right-click it → What's the weather? | Temp / humidity / wind card + outfit (jacket under 62°F, shorts over 76°F, hoodie between) |
-| Right-click it / tray icon | Menu: weather, Hoops, Air Hockey, test each animation, sound on/off |
+| Right-click it / tray icon | Menu: weather, Hoops, Air Hockey, size, movement, chill, quota alerts, test each animation, sound on/off |
+| Drop it anywhere (Movement: *Stay where I put it*) | Stays put: sides, top, middle. A fast throw still drops it |
+| Leave it alone for 20 s | Chills: hot tub with a drink, beach chair tanning, or putting golf (menu toggle) |
+
+### Buttons beside it
+Three small buttons fade in when your mouse is near:
+- **New chat**: opens a new Claude chat in the Claude app.
+- **Mic**: opens a new chat and starts Claude's own dictation (Ctrl+D). Claude has no way to start *voice mode* from outside the app, so this is dictation. The keys are sent only if the Claude app is in front at that moment.
+- **Threads**: your recent Claude Code sessions. Opens them in the Claude app (`claude://resume?session=…`) or in a terminal (`claude --resume …`); pick under *Open threads in*.
+
+### Claude Code integration (clawd-bridge mod)
+The `clawd-bridge` mod sends Claude Code events to the critter over `127.0.0.1:47321`, and nothing leaves your machine. Install it once:
+
+```
+claude plugin marketplace add <path-to-this-repo>\clawd-bridge
+claude plugin install clawd-bridge@clawd-companion
+```
+
+Tested with Claude Code 2.1.335 (the version inside the Claude desktop app). An older terminal `claude` (2.1.263) loads the mod but sends no events. Run `claude update` if your terminal sessions don't wake the critter.
+
+| Claude does | It does |
+|---|---|
+| Thinks | Taps its chin with three bouncing dots |
+| Uses tools / runs background work | Nerdy smart glasses, typing on a little laptop |
+| Needs permission, input, a dialog, or asks a question | Its own gesture + a speech card; click the card to open that thread |
+| Errors, refuses, finishes a long turn, or a background agent finishes | Its own gesture + card |
+| Compacts the conversation | 8 s hydraulic press |
+| 5-hour / weekly limit passes your threshold (default 80%) | Quota card, then again every 5% |
+| 90–99% used | Gets weaker and paler with every percent |
+| 100% used | A wall appears; your next prompt makes it run into it |
+| Limit resets | Cracks an energy drink, chugs it, flexes, eyes glow |
 
 Games: Esc quits. Hoops: click anywhere, pull back, release. Every action has synthesized arcade sounds (no audio files).
 
@@ -32,6 +62,7 @@ Weather uses [Open-Meteo](https://open-meteo.com) (no API key). The location is 
 - `main.js`: transparent click-through overlay, tray, weather fetch, spawns the watcher.
 - `helper/winwatch.cs` → `winwatch.exe`: Windows event hooks (minimize, close, resize, foreground app, keypress *count only, never which key*, AC power). `start.cmd` builds it; manual rebuild:
   `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /out:helper\winwatch.exe /r:System.Windows.Forms.dll helper\winwatch.cs`
-- `renderer/core.js`: engine, critter, particles, input, drag. `renderer/app.js`: event → action routing. `renderer/sfx.js`: WebAudio chiptune sounds.
+- `renderer/core.js`: engine, critter, particles, input, drag, placement, sizes. `renderer/app.js`: event → action routing and priorities. `renderer/buttons.js`: the three buttons. `renderer/sfx.js`: WebAudio chiptune sounds.
+- `clawd-bridge/`: the Claude Code mod (`hooks/register.ts`) that posts session events to the local event server in `main.js`.
 - One file per animation/game in `renderer/anims/` and `renderer/games/`. Module contract: `CONTRACT.md`.
 - Preview any action offscreen to PNGs: `npx electron . --test=dunk --times=0.5,1,2 --out=shots/dunk`

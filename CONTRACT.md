@@ -54,6 +54,18 @@ that keeps glowing while another action runs). Effects survive action changes.
   app.js does `SM.run('typing', {})`. Listen with `SM.on('key', fn)` (register once at file load).
 - Chrome comes to the foreground → `SM.run('surf', {})` (10 s). Charger unplugged → `SM.run('oldage', {})` (10 s).
 
+## v2 additions (Claude integration, placement, sizes)
+- The critter may live ANYWHERE now: user setting "stay where I put it" parks it mid-air at `SM.home = {x, y}` (feet).
+  Use `SM.groundY()` (= `SM.home.y` when parked, else `SM.floorY`) instead of `SM.floorY` for "the ground under it".
+  When your action ends, core flies the critter back home by itself — don't fight that.
+- Sizes: `SM.critter.scale` is 0.7 / 1 / 1.5 (S/M/L) and is kept by core. Always size props with `SM.u()`, never fixed px
+  for things attached to the body. Text/cards can stay fixed px.
+- `SM.settings` = `{size, mode:'roam'|'stay', chill, quotaAlertFrom, threadOpen:'app'|'terminal'}` (read-only for you).
+- `SM.claude` = live Claude state: `{busy, quota:{five_hour:{pct, resetsAt}, seven_day:{pct, resetsAt}}}`.
+- Clickable things you draw: `const off = SM.addHotspot({ rect: () => ({x, y, w, h}), onClick: () => {...} })` — core makes
+  the overlay take the click there; call `off()` in end(). (E.g. a notification bubble the user clicks.)
+- Persistent looks owned by modules but switched by app.js: `SM.setWeak(level 0..1)` (quota.js), `SM.setWall(bool)` (quotawall.js).
+
 ## Sound (arcade / chiptune)
 `SM.sfx(name, {vol, pitch})` plays a one-shot; `SM.sfxLoop(name)` returns `{stop()}` for a hum. Both are safe no-ops
 until sfx.js loads. Use ONLY these names: jump, land, step, grab, crumple, whoosh, slam, swish, cheer, boo, teleport,

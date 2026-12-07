@@ -9,6 +9,15 @@
   const dpr = SM.testMode ? 1 : (window.devicePixelRatio || 1);
   cvs.width = SM.W * dpr; cvs.height = SM.H * dpr; cvs.style.width = SM.W + 'px'; cvs.style.height = SM.H + 'px';
   SM.ctx = ctx; SM.bridge = bridge; SM.time = 0;
+  // ---------- settings / placement ----------
+  SM.settings = Object.assign({ size: 'M', mode: 'roam', chill: true, quotaAlertFrom: 80, threadOpen: 'app' }, info.settings || {});
+  SM.claude = { busy: false, quota: {} };
+  SM.home = SM.settings.home ? { x: Math.min(Math.max(SM.settings.home.x, 20), SM.W - 20), y: Math.min(Math.max(SM.settings.home.y, 60), SM.floorY) } : null; // feet, when parked
+  SM.parked = () => SM.settings.mode === 'stay' && !!SM.home;
+  SM.groundY = () => SM.parked() ? SM.home.y : SM.floorY;
+  const SIZES = { S: 0.7, M: 1, L: 1.5 };
+  SM.baseScale = () => SIZES[SM.settings.size] || 1;
+  SM.saveSettings = (patch) => { Object.assign(SM.settings, patch); if (bridge.saveSettings) bridge.saveSettings(patch); };
 
   // ---------- math ----------
   SM.lerp = (a, b, t) => a + (b - a) * t;
@@ -28,9 +37,9 @@
   // ---------- critter ----------
   const P = SM.P = 5; // one "pixel" of the critter in screen px (at scale 1)
   const REST = () => ({ armL: { a: Math.PI, len: 2 }, armR: { a: 0, len: 2 }, eyes: 'open', tilt: 0, squash: 1, legPhase: 0, walking: false, lookX: 0, lookY: 0 });
-  const C = SM.critter = { x: SM.W * 0.75, y: SM.floorY, vx: 0, vy: 0, facing: 1, scale: 1, onGround: true, hidden: false,
+  const C = SM.critter = { x: SM.parked() ? SM.home.x : SM.W * 0.75, y: SM.groundY(), vx: 0, vy: 0, facing: 1, scale: SM.baseScale(), onGround: true, hidden: false,
     color: '#D97757', tint: null, glow: 0, glowColor: '#ffd54a', pose: REST() };
-  SM.resetPose = () => { C.pose = REST(); C.scale = 1; C.tint = null; C.glow = 0; C.hidden = false; };
+  SM.resetPose = () => { C.pose = REST(); C.scale = SM.baseScale(); C.tint = null; C.glow = 0; C.hidden = false; };
   SM.u = () => P * C.scale;
   // body box in world coords (ignores tilt/squash): feet at C.y, body 12u wide x 8u tall on 2u legs
   SM.critterBox = () => { const u = SM.u(); return { left: C.x - 6 * u, right: C.x + 6 * u, top: C.y - 10 * u, bottom: C.y, cx: C.x, cy: C.y - 6 * u }; };
@@ -125,25 +134,39 @@
   SM.capture = (on, isModal = false) => { captured = on; modal = on && isModal; bridge.capture(on, modal); };
   SM.isModal = () => modal;
   const overCritter = (x, y) => { const b = SM.critterBox(); return !C.hidden && x > b.left - 6 && x < b.right + 6 && y > b.top - 6 && y < b.bottom + 4; };
+  SM.applySettings = (s) => { Object.assign(SM.settings, s); C.scale = SM.baseScale(); if (SM.settings.mode === 'stay' && !SM.home) { SM.home = { x: C.x, y: C.y }; SM.saveSettings({ home: SM.home }); } };
+  // clickable regions modules draw (notification bubbles, buttons): {rect: () => ({x,y,w,h}), onClick}
+  const hotspots = [];
+  SM.addHotspot = (h) => { hotspots.push(h); return () => { const i = hotspots.indexOf(h); if (i >= 0) hotspots.splice(i, 1); }; };
+  const hotAt = (x, y) => { for (let i = hotspots.length - 1; i >= 0; i--) { let r; try { r = hotspots[i].rect(); } catch (e) { continue; } if (r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return hotspots[i]; } return null; };
   // drag = critter hangs from the cursor; press = left button down on critter, not yet a drag
   let drag = null, press = null, clicks = [];
   addEventListener('mousemove', (e) => {
     I.vx = e.clientX - I.x; I.vy = e.clientY - I.y; I.x = e.clientX; I.y = e.clientY;
     if (press && !drag && SM.dist(press.x, press.y, I.x, I.y) > 6) startDrag();
-    if (!modal && !drag && !press) { const o = overCritter(I.x, I.y); if (o !== captured) SM.capture(o, false); }
+    if (!modal && !drag && !press) { const o = overCritter(I.x, I.y) || !!hotAt(I.x, I.y); if (o !== captured) SM.capture(o, false); }
   });
-  addEventListener('mousedown', (e) => { I.down = true; I.justDown = true; if (!modal && e.button === 0 && overCritter(e.clientX, e.clientY)) press = { x: e.clientX, y: e.clientY }; });
+  addEventListener('mousedown', (e) => {
+    I.down = true; I.justDown = true;
+    if (modal || e.button !== 0) return;
+    const h = hotAt(e.clientX, e.clientY);
+    if (h) { try { h.onClick(); } catch (err) { console.error('hotspot', err); } return; }
+    if (overCritter(e.clientX, e.clientY)) press = { x: e.clientX, y: e.clientY };
+  });
   addEventListener('mouseup', () => {
     I.down = false; I.justUp = true;
     if (drag) endDrag(); else if (press) poke();
     press = null;
-    if (!modal && !overCritter(I.x, I.y)) SM.capture(false);
+    if (!modal && !overCritter(I.x, I.y) && !hotAt(I.x, I.y)) SM.capture(false);
   });
   addEventListener('contextmenu', (e) => { e.preventDefault(); if (!modal && overCritter(e.clientX, e.clientY)) { SM.capture(false); bridge.menu(); } });
   function startDrag() { endCur(); drag = { swing: 0, sv: 0, px: I.x, py: I.y, vx: 0, vy: 0 }; C.idleTarget = null; C.onGround = false; SM.capture(true, false); SM.sfx('grab'); }
   function endDrag() {
+    const speed = Math.hypot(drag.vx, drag.vy), rest = REST(); C.pose.tilt = 0; C.pose.armL = rest.armL; C.pose.armR = rest.armR; // drop the hanging reach
+    // "stay" mode: a gentle release parks it right there (any edge, top, middle); a fling still drops it
+    if (SM.settings.mode === 'stay' && speed < 700) { drag = null; C.vx = C.vy = 0; C.onGround = true; SM.home = { x: C.x, y: C.y }; SM.saveSettings({ home: SM.home }); SM.sfx('land'); return; }
     C.vx = SM.clamp(drag.vx * 0.6, -900, 900); C.vy = SM.clamp(drag.vy * 0.6, -900, 900); C.onGround = false;
-    C.pose.tilt = 0; drag = null; SM.sfx('whoosh');
+    C.landHome = SM.settings.mode === 'stay'; drag = null; SM.sfx('whoosh');
   }
   function dragUpdate(dt) {
     const p = C.pose, u = SM.u(), reach = 13 * u;
@@ -158,7 +181,7 @@
   function poke() {
     clicks = clicks.filter(t => SM.time - t < 2); clicks.push(SM.time);
     if (clicks.length >= 4) { clicks = []; SM.run('angry', {}); return; }
-    if (!cur && C.onGround) { C.vy = -420; C.onGround = false; C.y -= 1; SM.sfx('pop'); }
+    if (!cur && C.onGround && !SM.parked()) { C.vy = -420; C.onGround = false; C.y -= 1; SM.sfx('pop'); } else if (!cur) { C.pose.squash = 0.75; SM.sfx('pop'); }
   }
 
   // ---------- events ----------
@@ -192,17 +215,22 @@
   let idleT = 2, blinkT = 3, blinking = 0;
   function idle(dt) {
     const p = C.pose;
-    if (!C.onGround || C.y < SM.floorY) {
+    if (SM.parked() && !C.landHome) { // float back to where the user parked it
+      const dx = SM.home.x - C.x, dy = SM.home.y - C.y, d = Math.hypot(dx, dy);
+      if (d > 1.5) { const s = Math.min(d, Math.max(420, d * 5) * dt); C.x += dx / d * s; C.y += dy / d * s; p.tilt = SM.clamp(dx / 400, -0.3, 0.3); }
+      else { C.x = SM.home.x; C.y = SM.home.y; p.tilt = SM.lerp(p.tilt, 0, Math.min(1, dt * 8)); }
+      C.vx = C.vy = 0; C.onGround = true; p.walking = false;
+    } else if (!C.onGround || C.y < SM.floorY) {
       C.vy += 2200 * dt; C.y += C.vy * dt; C.x += C.vx * dt;
       if (C.x < 40 || C.x > SM.W - 40) { C.x = SM.clamp(C.x, 40, SM.W - 40); C.vx *= -0.5; }
       p.tilt = SM.lerp(p.tilt, 0, Math.min(1, dt * 8));
-      if (C.y >= SM.floorY) { const hard = C.vy > 600; C.y = SM.floorY; C.vy = 0; C.vx = 0; C.onGround = true; p.squash = hard ? 0.65 : 0.8; p.tilt = 0; SM.sfx('land'); if (hard) SM.fx.burst(C.x, C.y, 10, { color: '#c9b8a8', size: 4, gravity: 600, maxSpeed: 200, life: 0.5 }); C.idleTarget = null; idleT = 1; }
+      if (C.y >= SM.floorY) { const hard = C.vy > 600; C.y = SM.floorY; C.vy = 0; C.vx = 0; C.onGround = true; p.squash = hard ? 0.65 : 0.8; p.tilt = 0; SM.sfx('land'); if (hard) SM.fx.burst(C.x, C.y, 10, { color: '#c9b8a8', size: 4, gravity: 600, maxSpeed: 200, life: 0.5 }); C.idleTarget = null; idleT = 1; if (C.landHome) { C.landHome = false; SM.home = { x: C.x, y: SM.floorY }; SM.saveSettings({ home: SM.home }); } }
       else { C.onGround = false; p.eyes = 'wide'; p.armL.a = -2.4; p.armR.a = -0.7; return; }
     }
     p.squash = SM.lerp(p.squash, 1, Math.min(1, dt * 10));
     idleT -= dt;
-    if (C.idleTarget == null && idleT <= 0) { C.idleTarget = SM.clamp(C.x + SM.rand(-400, 400), 60, SM.W - 60); }
-    if (C.idleTarget != null && C.onGround) { if (SM.walkTo(dt, C.idleTarget, 70)) { C.idleTarget = null; idleT = SM.rand(2.5, 7); } }
+    if (!SM.parked() && C.idleTarget == null && idleT <= 0) { C.idleTarget = SM.clamp(C.x + SM.rand(-400, 400), 60, SM.W - 60); }
+    if (!SM.parked() && C.idleTarget != null && C.onGround) { if (SM.walkTo(dt, C.idleTarget, 70)) { C.idleTarget = null; idleT = SM.rand(2.5, 7); } }
     if (I.x >= 0) { const b = SM.critterBox(); p.lookX = SM.clamp((I.x - b.cx) / 300, -1, 1); p.lookY = SM.clamp((I.y - b.cy) / 300, -1, 1); }
     p.armL.a = Math.PI - 0.15 + Math.sin(SM.time * 2) * 0.05; p.armR.a = 0.15 - Math.sin(SM.time * 2) * 0.05;
     blinkT -= dt; if (blinkT <= 0) { blinking = 0.12; blinkT = SM.rand(2.5, 5); }

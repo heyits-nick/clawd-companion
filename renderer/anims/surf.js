@@ -4,7 +4,7 @@
   const BOARD = ['#ff4f8b', '#ffd23a', '#3ad1ff'];
 
   SM.registerAction('surf', () => {
-    const C = SM.critter, W = SM.W, H = Math.min(170, SM.H * 0.24), fy = SM.floorY;
+    const C = SM.critter, W = SM.W, H = Math.min(85, SM.H * 0.12) /* half height, per user */, fy = SM.floorY;
     const x0 = C.x, y0 = C.y, startX = W * 0.12, endX = W * 0.82;
     let T = 0, k = 0, drop = 0, crestX = startX - 60, loop = null, said = false, landed = false, trickSnd = false, offSnd = false;
     let sprayT = 0, hop = null; // hop: {ax, ay, bx, by}

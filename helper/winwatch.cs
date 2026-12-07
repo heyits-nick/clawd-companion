@@ -32,6 +32,8 @@ static class WinWatch
     [DllImport("user32.dll")] static extern IntPtr SetWindowsHookEx(int id, KbProc p, IntPtr mod, uint tid);
     [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr w, IntPtr l);
     [DllImport("kernel32.dll")] static extern IntPtr GetModuleHandle(string name);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
     static KbProc kbProc; // static so the GC never collects the callback
     static int lastKeyTick;
     static string lastExe = "";
@@ -54,7 +56,7 @@ static class WinWatch
     static readonly Dictionary<IntPtr, Info> cache = new Dictionary<IntPtr, Info>();
     static WinEventProc proc; // static so the GC never collects the callback
     static EnumProc enumProc;
-    static StreamWriter outw;
+    static TextWriter outw; // synchronized: the stdin thread writes too
     static uint parentPid, selfPid;
     static IntPtr sizing = IntPtr.Zero;
     static int lastAc = -1;
@@ -121,6 +123,15 @@ static class WinWatch
         }
         catch (Exception) { }
     }
+    // Sends Ctrl+D (Claude's own dictation shortcut) only if the Claude app is the foreground window right now.
+    static void Dictate()
+    {
+        uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid);
+        string exe = ""; try { exe = System.Diagnostics.Process.GetProcessById((int)pid).ProcessName.ToLowerInvariant(); } catch (Exception) { }
+        bool ok = exe == "claude";
+        if (ok) { keybd_event(0x11, 0, 0, UIntPtr.Zero); keybd_event(0x44, 0, 0, UIntPtr.Zero); keybd_event(0x44, 0, 2, UIntPtr.Zero); keybd_event(0x11, 0, 2, UIntPtr.Zero); }
+        outw.WriteLine("{\"t\":\"dictate\",\"ok\":" + (ok ? "true" : "false") + "}");
+    }
     static void Power()
     {
         SPS s; if (!GetSystemPowerStatus(out s) || s.AC > 1) return;
@@ -133,8 +144,8 @@ static class WinWatch
         try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch (Exception) { }
         if (a.Length > 0) uint.TryParse(a[0], out parentPid);
         selfPid = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
-        outw = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false));
-        outw.AutoFlush = true;
+        var sw = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)); sw.AutoFlush = true;
+        outw = TextWriter.Synchronized(sw);
         enumProc = (h, l) => { Track(h); return true; };
         EnumWindows(enumProc, IntPtr.Zero);
         proc = OnEvent;
@@ -143,7 +154,7 @@ static class WinWatch
         kbProc = OnKey; SetWindowsHookEx(13, kbProc, GetModuleHandle(null), 0); // WH_KEYBOARD_LL
         var timer = new System.Windows.Forms.Timer();
         timer.Interval = 700; timer.Tick += (s, e) => Power(); timer.Start(); Power();
-        var th = new Thread(() => { try { Console.In.ReadToEnd(); } catch (Exception) { } Environment.Exit(0); });
+        var th = new Thread(() => { try { string l; while ((l = Console.In.ReadLine()) != null) if (l.Trim() == "dictate") Dictate(); } catch (Exception) { } Environment.Exit(0); });
         th.IsBackground = true; th.Start();
         outw.WriteLine("{\"t\":\"ready\",\"windows\":" + cache.Count + "}");
         Application.Run();

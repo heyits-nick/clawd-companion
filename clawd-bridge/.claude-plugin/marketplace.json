@@ -1,0 +1,7 @@
+{
+  "name": "clawd-companion",
+  "owner": { "name": "heyits-nick" },
+  "plugins": [
+    { "name": "clawd-bridge", "source": "./", "description": "Sends Claude Code session events to the Clawd Companion desktop critter." }
+  ]
+}
