@@ -14,7 +14,7 @@
     const b = SM.critterBox(), rad = r(), gap = rad * 2.5;
     const right = b.right + rad + 10 < SM.W - rad - 4;
     const x = right ? b.right + rad + 8 : b.left - rad - 8;
-    const y0 = SM.clamp(b.cy - gap, rad + 4, SM.H - rad - 4 - gap * 2);
+    const y0 = SM.clamp(b.cy - gap, rad + 4, SM.floorY - rad - 4 - gap * 2) /* stay above the taskbar */;
     return BTNS.map((btn, i) => ({ btn, x, y: y0 + i * gap, rad, right }));
   }
   BTNS.forEach((btn, i) => SM.addHotspot({

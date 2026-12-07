@@ -19,7 +19,7 @@ SM.registerAction('working', (params) => {
         // typing in bursts: ~6 taps/s, short pause every few seconds; a click sound on about every other tap
         if (t > nextTap) {
           const pause = (t % 3.2) > 2.7;
-          if (!pause) { if (tapN++ % 2) pressR = t; else pressL = t; if (tapN % 2) SM.sfx('type', { vol: 0.3, pitch: SM.rand(0.9, 1.2) }); }
+          if (!pause) { if (tapN++ % 2) pressR = t; else pressL = t; } // silent on purpose: it can run for minutes (per user)
           nextTap = t + SM.rand(0.13, 0.2);
         }
         const dip = (pt) => { const a = t - pt; return a < 0 ? 0 : a < 0.06 ? a / 0.06 : Math.max(0, 1 - (a - 0.06) / 0.1); };

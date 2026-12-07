@@ -43,7 +43,7 @@
       const ax = b.cx, headTop = b.top - 9 * u; // leave room for props above the head
       let y = headTop - h - 14, below = false;
       if (y < 6) { y = b.bottom + 14; below = true; }
-      y = SM.clamp(y, 6, SM.H - h - 6);
+      y = SM.clamp(y, 6, SM.floorY - h - 6);
       card = { x: SM.clamp(ax - w / 2, 6, SM.W - w - 6), y, w, h, ax, ay: below ? b.bottom + 2 : headTop - 2, below };
     }
 

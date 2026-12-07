@@ -11,6 +11,7 @@ SM.registerAction('jetpack', (params) => {
   const tx = cl(cx0, 80, W - 80);                          // taskbar point the window shrinks into
   const x0 = C.x, y0 = C.y;
   const T = { fly: 0.35, flip: 0.95, push: 1.1, slam: 2.0, float: 2.25, land: 2.75, end: 3.0 };
+  const SPEED = 1.4;
   const ph = (t, a, b) => cl((t - a) / (b - a), 0, 1);
   const played = {}, sfx = (n, key = n) => { if (!played[key]) { played[key] = 1; SM.sfx && SM.sfx(n); } };
   let now = 0, loop = null, pack = 0, landed = false, puffed = false, popT = -9, emitAcc = 0;
@@ -43,6 +44,7 @@ SM.registerAction('jetpack', (params) => {
 
   return {
     update(dt, t) {
+      dt *= SPEED; t *= SPEED; // whole timeline 1.4x faster, per user
       now = t; const p = C.pose;
       const hoverY = cl(R.y - 13 * u, 16 * u, F - 40);      // upright feet height above the top edge
       if (t < T.fly) {                                      // jetpack pops on, crouch

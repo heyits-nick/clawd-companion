@@ -17,7 +17,7 @@
 
     const geom = () => {
       const u = SM.u(), w = 26 * u, h = 5 * u;
-      return { u, w, h, l: C.x - w / 2, top: SM.floorY - h, kw: (w - 1 * u) / COLS, kh: (h - 1 * u) / ROWS };
+      return { u, w, h, l: C.x - w / 2, top: SM.groundY() - h, kw: (w - 1 * u) / COLS, kh: (h - 1 * u) / ROWS };
     };
     const keyPos = (g, r, c) => ({ x: g.l + 0.5 * g.u + (c + 0.5) * g.kw, y: g.top + 0.5 * g.u + (r + 0.5) * g.kh });
 
@@ -69,8 +69,8 @@
       drawFront(ctx) {
         const g = geom(), u = g.u, sc = this.sc || 0;
         if (sc > 0.01) {
-          ctx.save(); ctx.translate(C.x, SM.floorY); ctx.scale(sc, sc); ctx.translate(-C.x, -SM.floorY);
-          ctx.fillStyle = '#12121a'; ctx.fillRect(g.l - 0.5 * u, SM.floorY - 0.2 * u, g.w + u, 0.7 * u); // shadow
+          ctx.save(); ctx.translate(C.x, SM.groundY()); ctx.scale(sc, sc); ctx.translate(-C.x, -SM.groundY());
+          ctx.fillStyle = '#12121a'; ctx.fillRect(g.l - 0.5 * u, SM.groundY() - 0.2 * u, g.w + u, 0.7 * u); // shadow
           ctx.fillStyle = '#cfd2dc'; ctx.fillRect(g.l, g.top, g.w, g.h);
           ctx.fillStyle = '#9094a6'; ctx.fillRect(g.l, g.top + g.h - 0.5 * u, g.w, 0.5 * u);
           for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {

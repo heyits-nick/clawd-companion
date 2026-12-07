@@ -41,12 +41,12 @@
         const u = SM.u(), k = fade(); if (k <= 0) return;
         const p = C.pose, f = C.facing >= 0 ? 1 : -1;
         g.globalAlpha = k;
-        // cane: from the hand straight down to the floor, crook on top
+        // cane: from the hand straight down to its feet (not the screen floor: it may be parked mid-screen), crook on top
         const h = SM.hand(f > 0 ? 'R' : 'L'), cx = h.x + f * 0.5 * u;
-        g.fillStyle = '#7a4a22'; g.fillRect(cx - 0.5 * u, h.y - 0.5 * u, u, SM.floorY - h.y + 0.5 * u);
+        g.fillStyle = '#7a4a22'; g.fillRect(cx - 0.5 * u, h.y - 0.5 * u, u, C.y - h.y + 0.5 * u);
         g.fillStyle = '#9a6332'; g.fillRect(cx - 0.5 * u, h.y - 1.5 * u, 2.5 * u * f, u);
         g.fillRect(f > 0 ? cx + 1.5 * u : cx - 2.5 * u, h.y - 1.5 * u, u, 1.8 * u);
-        g.fillStyle = '#3a2a1a'; g.fillRect(cx - 0.6 * u, SM.floorY - 0.6 * u, 1.2 * u, 0.6 * u); // rubber tip
+        g.fillStyle = '#3a2a1a'; g.fillRect(cx - 0.6 * u, C.y - 0.6 * u, 1.2 * u, 0.6 * u); // rubber tip
         // body-space accessories (same transform as the critter)
         g.save(); g.translate(C.x, C.y); g.rotate(p.tilt); g.scale(1, p.squash);
         const sway = Math.sin(SM.time * 2.5) * 0.3 * u;
@@ -99,7 +99,7 @@
           if (t >= 1.4) {
             aged = true; C.x = x0;
             const b = SM.critterBox(); smoke(b, 18);
-            for (let i = 0; i < 10; i++) SM.fx.spawn({ x: b.cx + SM.rand(-30, 30), y: SM.floorY - 3, vx: SM.rand(-120, 120), vy: SM.rand(-60, -10), size: 3, drag: 3, color: '#9a8f80', life: 0.6 }); // floor dust
+            for (let i = 0; i < 10; i++) SM.fx.spawn({ x: b.cx + SM.rand(-30, 30), y: C.y - 3, vx: SM.rand(-120, 120), vy: SM.rand(-60, -10), size: 3, drag: 3, color: '#9a8f80', life: 0.6 }); // floor dust
             SM.sfx('creak'); SM.sfx('oof', { vol: 0.6, pitch: 0.8 });
             live = SM.addEffect(makeOld(TOTAL - 1.4));
           }

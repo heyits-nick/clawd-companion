@@ -39,9 +39,15 @@ function overlay() {
   win.setIgnoreMouseEvents(true, { forward: true });
   win.webContents.once('did-finish-load', () => { pageReady = true; for (const [ch, d] of early.splice(0)) win.webContents.send(ch, d); });
   win.loadFile(path.join(__dirname, 'renderer/index.html'));
-  win.once('ready-to-show', () => win.showInactive());
+  win.once('ready-to-show', () => { win.showInactive(); setInterval(raise, 2000); });
   win.webContents.on('console-message', (e) => { if (/error|warn/i.test(String(e.level))) console.log('[renderer]', e.message); });
 }
+
+// Windows 11 lets normal windows (File Explorer, browsers) slide above a topmost one when they activate,
+// so re-raise the overlay on every app switch and every 2 s. moveTop never takes focus.
+let menuOpen = false; // our own popup menus stay above the critter while open
+function raise() { if (win && !win.isDestroyed() && !menuOpen) { win.setAlwaysOnTop(true, 'screen-saver'); win.moveTop(); } }
+function popup(menu) { menuOpen = true; menu.popup({ window: win, callback: () => { menuOpen = false; } }); }
 
 // Events that arrive before the page has loaded wait here, so nothing from Claude is lost at startup.
 let pageReady = false; const early = [];
@@ -180,7 +186,7 @@ function startHelper() {
       const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
       if (!line) continue;
       let ev; try { ev = JSON.parse(line); } catch { continue; }
-      if (ev.t === 'foreground') fgExe = ev.exe;
+      if (ev.t === 'foreground') { fgExe = ev.exe; raise(); }
       if (ev.t === 'dictate') { send('sys', { t: 'say', text: ev.ok ? 'Listening… 🎙' : 'Click the mic in Claude 🎙' }); continue; }
       if (ev.rect) { // physical px -> overlay-local DIP
         const r = screen.screenToDipRect(null, { x: ev.rect[0], y: ev.rect[1], width: ev.rect[2] - ev.rect[0], height: ev.rect[3] - ev.rect[1] });
@@ -199,12 +205,12 @@ ipcMain.on('capture', (e, on, modal) => {
   if (on && modal) { if (!globalShortcut.isRegistered('Escape')) globalShortcut.register('Escape', () => send('cmd', 'escape')); }
   else globalShortcut.unregister('Escape');
 });
-ipcMain.on('menu', () => { if (win) Menu.buildFromTemplate(menuItems()).popup({ window: win }); });
+ipcMain.on('menu', () => { if (win) popup(Menu.buildFromTemplate(menuItems())); });
 ipcMain.on('saveSettings', (e, patch) => { if (patch && typeof patch === 'object') saveSettings(patch); });
 ipcMain.on('button', (e, which) => {
   if (which === 'new') openClaude('claude://claude.ai/new');
   else if (which === 'voice') voice();
-  else if (which === 'threads' && win) threadsMenu().popup({ window: win });
+  else if (which === 'threads' && win) popup(threadsMenu());
 });
 ipcMain.on('openThread', (e, s) => openThread(s));
 

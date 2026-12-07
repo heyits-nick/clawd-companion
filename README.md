@@ -2,6 +2,8 @@
 
 A little orange pixel critter that lives on your Windows desktop: a desktop pet built in about an hour, inspired by Clawd.
 
+Made by Nikhil Shankar ([@heyits-nick](https://github.com/heyits-nick)).
+
 > Unofficial fan project. Not affiliated with or endorsed by Anthropic.
 
 ![Clawd Companion demo: jetpack minimize, slam-dunk close, Magneto resize, Super Saiyan, old age, web surfing, weather, hoops and air hockey](docs/demo.gif)
@@ -18,7 +20,7 @@ A little orange pixel critter that lives on your Windows desktop: a desktop pet 
 | Plug in the charger | Super Saiyan aura for 10 s |
 | Unplug the charger | Turns old (beard, cane) for 10 s |
 | Type anywhere | Types along on its tiny keyboard |
-| Switch to Chrome | Surfs a wave across the screen for 10 s (at most every 20 s) |
+| Switch to Chrome | Surfs a wave across the screen for 6 s (at most every 20 s) |
 | Drag it | Hangs from your cursor, drops when you let go |
 | Click it 4x fast | Gets angry |
 | Right-click it → What's the weather? | Temp / humidity / wind card + outfit (jacket under 62°F, shorts over 76°F, hoodie between) |
@@ -66,3 +68,9 @@ Weather uses [Open-Meteo](https://open-meteo.com) (no API key). The location is 
 - `clawd-bridge/`: the Claude Code mod (`hooks/register.ts`) that posts session events to the local event server in `main.js`.
 - One file per animation/game in `renderer/anims/` and `renderer/games/`. Module contract: `CONTRACT.md`.
 - Preview any action offscreen to PNGs: `npx electron . --test=dunk --times=0.5,1,2 --out=shots/dunk`
+
+## Contributing
+Want to improve it or add a feature (a new animation, a game, Mac/Linux support, more Claude events)? Pull requests are welcome, and I'd be happy to look into them. For something big, open an issue first so we can talk it through. To add an animation, follow `CONTRACT.md` and preview it with the `--test` command above.
+
+## License
+[MIT](LICENSE) © 2026 Nikhil Shankar

@@ -11,7 +11,7 @@
     // footprint in u: [left, right, top]
     const ext = { hottub: [13, 13, 16], beach: [21, 21, 27], golf: dir > 0 ? [8, 31, 18] : [31, 8, 18] }[variant];
     C.x = SM.clamp(C.x, ext[0] * u0 + 4, SM.W - ext[1] * u0 - 4);
-    const gy = SM.clamp(SM.groundY(), ext[2] * u0 + 8, SM.H - 4);
+    const gy = SM.clamp(SM.groundY(), ext[2] * u0 + 8, SM.floorY);
     C.vx = C.vy = 0; p.walking = false; p.squash = 1;
     let T = 0, fade = 0;
 

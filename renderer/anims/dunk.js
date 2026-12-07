@@ -21,6 +21,7 @@ SM.registerAction('dunk', (params) => {
 
   // timeline (s)
   const T = { leap0: 0.25, grab: 0.75, crumple: 1.2, fall: 1.55, jump: 1.75, slam: 2.25, letGo: 2.6, land: 2.85, hoopOut: 2.75, end: 3.1 };
+  const SPEED = 1.4;
   let said = 0, landT = 0, now = 0, ball = null, landed = false, slammed = false, letGo = false, wob = 0, swish = -9, popT = -9;
   const crease = Array.from({ length: 6 }, () => [SM.rand(0, 6.28), SM.rand(0.3, 1)]);
   const ph = (t, a, b) => cl((t - a) / (b - a), 0, 1);
@@ -31,6 +32,7 @@ SM.registerAction('dunk', (params) => {
 
   return {
     update(dt, t) {
+      dt *= SPEED; t *= SPEED; // whole timeline 1.4x faster, per user
       now = t; const p = C.pose;
       if (t < T.leap0) {                         // crouch, look at the window
         C.facing = gx >= C.x ? 1 : -1; p.squash = L(1, 0.8, E.outQuad(t / T.leap0)); p.eyes = 'wide'; p.lookY = -1;

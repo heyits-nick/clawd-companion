@@ -111,7 +111,7 @@
       update(dt) {
         t += dt;
         const b = SM.critterBox();
-        cardX = b.cx + 90 + w > SM.W - 10 ? b.cx - 90 - w : b.cx + 90; cardY = SM.clamp(SM.floorY - h - 70, 10, SM.H);
+        cardX = b.cx + 90 + w > SM.W - 10 ? b.cx - 90 - w : b.cx + 90; cardY = SM.clamp(SM.groundY() - h - 70, 10, SM.floorY - h - 6);
         if (t > T_ICON && !f.icon) { f.icon = 1; SM.sfx('blip'); }
         if (t > T_CARD && !f.card) { f.card = 1; SM.sfx('pop'); SM.fx.ring(cardX + w / 2, cardY + h / 2, '#4b7fd0', 90, 0.5, 4); }
         if (t > T_SPIN && !f.spin) { f.spin = 1; SM.sfx('powerup'); SM.fx.burst(C.x, C.y - 30, 22, { color: '#ffffff', size: 7, grow: 6, gravity: 0, drag: 2, maxSpeed: 260, minSpeed: 80, life: 0.6, shape: 'circle' }); }
@@ -121,7 +121,7 @@
         const sk = SM.clamp((t - T_SPIN) / 0.7, 0, 1);
         p.lookX = 0; p.lookY = t < T_SPIN ? -1 : 0; p.eyes = t < T_SPIN ? 'open' : 'happy';
         p.tilt = t < T_SPIN ? -0.1 * C.facing * SM.clamp(t / 0.3, 0, 1) : E().inOutCubic(sk) * Math.PI * 2 * C.facing;
-        C.y = SM.floorY - (t > T_SPIN && sk < 1 ? Math.sin(sk * Math.PI) * 70 : 0);
+        C.y = SM.groundY() - (t > T_SPIN && sk < 1 ? Math.sin(sk * Math.PI) * 70 : 0);
         const shiver = out === 'cold' && t > 0.8 && t < T_OFF ? Math.sin(t * 60) * 1.4 : 0;
         C.x = baseX + shiver;
         if (out === 'cold' && t > T_SPIN + 0.5 && t < T_OFF && (breath -= dt) <= 0) { breath = 0.8; SM.fx.spawn({ x: C.x + C.facing * 34, y: C.y - 22, vx: C.facing * 35, vy: -12, life: 1, size: 5, grow: 9, drag: 1.5, color: 'rgba(255,255,255,0.7)', shape: 'circle' }); }
@@ -157,7 +157,7 @@
         }
         const cs = cardS(); if (cs > 0.001) { g.save(); g.globalAlpha = SM.clamp(cs * 2, 0, 1); drawCard(g, cardX, cardY, w, h, cs, d, t, kind); g.restore(); }
       },
-      end() { C.y = SM.floorY; C.onGround = true; p.tilt = 0; },
+      end() { C.y = SM.groundY(); C.onGround = true; p.tilt = 0; },
     };
   }, { test: () => ({ city: 'San Francisco', tempF: 57, humidity: 82, windMph: 14, code: 3 }) });
 })();

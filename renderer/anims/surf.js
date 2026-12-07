@@ -1,10 +1,10 @@
-﻿// Surf: browser focused -> "surfing the web". A pixel wave rolls in, critter rides it on a board, 10 s total.
+﻿// Surf: browser focused -> "surfing the web". A pixel wave rolls in, critter rides it on a board, 6 s total.
 (() => {
-  const TOTAL = 10, RISE = 0.8, OFF = 9; // wave rises 0..RISE, critter hops off at OFF
+  const TOTAL = 6, RISE = 0.8, OFF = 5, TRICK = 2.6, TRICK_LEN = 1.1; // wave rises 0..RISE, spin at TRICK, hops off at OFF
   const BOARD = ['#ff4f8b', '#ffd23a', '#3ad1ff'];
 
   SM.registerAction('surf', () => {
-    const C = SM.critter, W = SM.W, H = Math.min(85, SM.H * 0.12) /* half height, per user */, fy = SM.floorY;
+    const C = SM.critter, W = SM.W, H = Math.min(85, SM.H * 0.12) /* half height, per user */, fy = SM.groundY(); // the critter's level: it may be parked mid-screen
     const x0 = C.x, y0 = C.y, startX = W * 0.12, endX = W * 0.82;
     let T = 0, k = 0, drop = 0, crestX = startX - 60, loop = null, said = false, landed = false, trickSnd = false, offSnd = false;
     let sprayT = 0, hop = null; // hop: {ax, ay, bx, by}
@@ -67,10 +67,10 @@
 
         if (t < OFF) {
           let air = 0, spin = 0;
-          if (t > 4.8 && t < 5.9) { // aerial spin trick
-            const f = (t - 4.8) / 1.1; air = Math.sin(f * Math.PI) * 130; spin = SM.ease.inOutCubic(f) * Math.PI * 2;
+          if (t > TRICK && t < TRICK + TRICK_LEN) { // aerial spin trick
+            const f = (t - TRICK) / TRICK_LEN; air = Math.sin(f * Math.PI) * 130; spin = SM.ease.inOutCubic(f) * Math.PI * 2;
             if (!trickSnd) { trickSnd = true; SM.sfx('jump'); SM.say('Woo!', 900); }
-          } else if (trickSnd && t >= 5.9 && t < 6) { trickSnd = false; SM.sfx('splash');
+          } else if (trickSnd && t >= TRICK + TRICK_LEN) { trickSnd = false; SM.sfx('splash');
             SM.fx.burst(bp.x, bp.y, 22, { color: '#ffffff', size: 4, minSpeed: 150, maxSpeed: 360, life: 0.7, gravity: 900, shape: 'sq' }); }
           C.x = bp.x; C.y = bp.y - air; C.facing = 1; bd = { x: C.x, y: C.y, a: air > 0 ? boardA + spin : boardA };
           p.tilt = boardA * 0.8 + spin + Math.sin(t * 4.6) * 0.06;
@@ -95,6 +95,7 @@
       drawBehind(g) {
         if (k <= 0) return;
         g.save();
+        g.beginPath(); g.rect(0, 0, W, fy + 90); g.clip(); // a band of sea at the critter's level, not a flooded screen
         waterLayer(g, 2.1, -18, '#1b6fa8');        // back swell
         const grd = g.createLinearGradient(0, fy - H, 0, fy + 40);
         grd.addColorStop(0, '#2fc4d8'); grd.addColorStop(1, '#0f4f8a');

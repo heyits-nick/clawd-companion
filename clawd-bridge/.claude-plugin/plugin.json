@@ -4,5 +4,6 @@
   "description": "Sends Claude Code session events (thinking, waiting, errors, compaction, rate limits) to the Clawd Companion desktop critter on 127.0.0.1.",
   "author": {
     "name": "heyits-nick"
-  }
+  },
+  "license": "MIT"
 }

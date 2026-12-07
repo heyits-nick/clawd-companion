@@ -252,13 +252,15 @@
   SM.render = () => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, SM.W, SM.H);
     if (SM.testMode) { const gr = ctx.createLinearGradient(0, 0, 0, SM.H); gr.addColorStop(0, '#2b5876'); gr.addColorStop(1, '#4e4376'); ctx.fillStyle = gr; ctx.fillRect(0, 0, SM.W, SM.H); ctx.fillStyle = '#1c1c22'; ctx.fillRect(0, SM.floorY, SM.W, SM.H - SM.floorY); }
-    const inst = cur && cur.inst;
+    const inst = cur && cur.inst, wa = info.workArea;
+    ctx.save(); ctx.beginPath(); ctx.rect(wa.x, wa.y, wa.width, wa.height); ctx.clip(); // never paint over the taskbar
     for (const ef of effects) if (ef.drawBehind) safe(() => { ctx.save(); ef.drawBehind(ctx); ctx.restore(); }, 'effect.drawBehind');
     if (inst && inst.drawBehind) safe(() => { ctx.save(); inst.drawBehind(ctx); ctx.restore(); }, 'drawBehind');
     SM.drawCritter(ctx);
     if (inst && inst.drawFront) safe(() => { ctx.save(); inst.drawFront(ctx); ctx.restore(); }, 'drawFront');
     for (const ef of effects) if (ef.drawFront) safe(() => { ctx.save(); ef.drawFront(ctx); ctx.restore(); }, 'effect.drawFront');
     drawParts(ctx); drawBubble(ctx);
+    ctx.restore();
   };
   let last = performance.now(), looping = true;
   function frame(now) { if (!looping) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; SM.tick(dt); SM.render(); requestAnimationFrame(frame); }

@@ -95,14 +95,14 @@
           dustT -= dt; zapT -= dt;
           if (zapT <= 0) { zapT = SM.rand(0.12, 0.3) * (1.2 - k); SM.sfx('zap', { vol: 0.3 + 0.5 * k }); }
           if (dustT <= 0) { dustT = 0.05 - 0.03 * k; // rocks lift off the floor
-            SM.fx.spawn({ x: C.x + SM.rand(-60, 60), y: SM.floorY - 2, vx: SM.rand(-10, 10), vy: SM.rand(-90, -40) * (0.6 + k), life: SM.rand(0.5, 0.9),
+            SM.fx.spawn({ x: C.x + SM.rand(-60, 60), y: SM.groundY() - 2, vx: SM.rand(-10, 10), vy: SM.rand(-90, -40) * (0.6 + k), life: SM.rand(0.5, 0.9),
               size: SM.rand(2, 5), color: Math.random() < 0.5 ? '#8a7f72' : '#b8ad9c', drag: 1.5 }); }
           if (t >= BOOM) {
             boomed = true; C.x = x0; p.squash = 1.15; SM.sfx('boom');
             SM.fx.ring(b.cx, b.cy, '#ffffff', 220, 0.6, 10);
             SM.fx.ring(b.cx, b.cy, '#ffd54a', 150, 0.5, 6);
             SM.fx.burst(b.cx, b.cy, 30, { color: '#ffe680', glow: 10, size: 4, minSpeed: 150, maxSpeed: 450, life: 0.6, drag: 3 });
-            SM.fx.burst(b.cx, SM.floorY - 4, 16, { color: '#9a8f80', size: 4, minSpeed: 100, maxSpeed: 260, gravity: 900, life: 0.8 });
+            SM.fx.burst(b.cx, SM.groundY() - 4, 16, { color: '#9a8f80', size: 4, minSpeed: 100, maxSpeed: 260, gravity: 900, life: 0.8 });
             SM.say('AAAAAH!!', 1600);
             live = SM.addEffect(makeAura(TOTAL - BOOM));
           }

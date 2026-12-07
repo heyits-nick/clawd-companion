@@ -56,7 +56,7 @@
       const b = SM.critterBox(), u = SM.u();
       if (!side) { side = b.cx > SM.W / 2 ? -1 : 1; if (side > 0 ? b.right + 40 + W > SM.W - 8 : b.left - 40 - W < 8) side = -side; } // chosen once so jitter can't flip it
       cx = side > 0 ? b.right + 40 : b.left - 40 - W;
-      cx = SM.clamp(cx, 8, SM.W - W - 8); cy = SM.clamp(b.bottom - H + 2 * u, 8, SM.H - H - 8);
+      cx = SM.clamp(cx, 8, SM.W - W - 8); cy = SM.clamp(b.bottom - H + 2 * u, 8, SM.floorY - H - 8);
     };
     place();
     return {

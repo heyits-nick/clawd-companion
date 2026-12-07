@@ -23,18 +23,17 @@ SM.registerAction('magneto', (params) => {
     side = opp[e.find(k => k === 'L' || k === 'R') || e[0]];
   }
   function target(r) {
-    const u = SM.u(), gap = 9 * u, H = 6 * u; // feet sit 6u below body centre
+    // stand well back from the window (per user) so the beams are visible; move closer, then inside, when the screen edge is near
+    const u = SM.u(), gap = 24 * u, near = 9 * u, H = 6 * u; // feet sit 6u below body centre
     let x, y;
     if (side === 'L' || side === 'R') {
       y = r.y + r.height / 2 + H;
-      x = side === 'L' ? r.x - gap : r.x + r.width + gap;
-      if (x - 7 * u < 0) x = r.x + gap; // no room outside: hover just inside
-      if (x + 7 * u > SM.W) x = r.x + r.width - gap;
+      if (side === 'L') { x = Math.max(7 * u, r.x - gap); if (x > r.x - near) x = r.x + near; }
+      else { x = Math.min(SM.W - 7 * u, r.x + r.width + gap); if (x < r.x + r.width + near) x = r.x + r.width - near; }
     } else {
       x = r.x + r.width / 2;
-      y = side === 'T' ? r.y - 4 * u : r.y + r.height + 14 * u;
-      if (y - 11 * u < 0) y = r.y + 14 * u;
-      if (y > SM.floorY) y = r.y + r.height - 4 * u;
+      if (side === 'T') { y = Math.max(11 * u, r.y - 18 * u); if (y > r.y - 4 * u) y = r.y + 14 * u; }
+      else { y = Math.min(SM.floorY, r.y + r.height + 28 * u); if (y < r.y + r.height + 14 * u) y = r.y + r.height - 4 * u; }
     }
     return { x: SM.clamp(x, 7 * u, SM.W - 7 * u), y: SM.clamp(y, 11 * u, SM.floorY) };
   }
