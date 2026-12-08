@@ -1,6 +1,6 @@
 # Clawd Companion
 
-A little orange pixel critter that lives on your Windows desktop: a desktop pet built in about an hour, inspired by Clawd.
+A little pixel critter that lives on your screen and is your sidekick for Claude. It tells you when Claude needs you, keeps an eye on your usage, and reacts to what you do on your computer with fun arcade animations. Inspired by Clawd.
 
 Made by Nikhil Shankar ([@heyits-nick](https://github.com/heyits-nick)).
 
@@ -8,7 +8,7 @@ Made by Nikhil Shankar ([@heyits-nick](https://github.com/heyits-nick)).
 
 ![Clawd Companion demo: jetpack minimize, slam-dunk close and air hockey, then a grid of 16 more: Super Saiyan, getting weak, Claude alert, surfing, typing along, thinking, working, compacting, limit wall, energy drink, window resize, old age, angry, hoops, weather and chilling](docs/demo.gif)
 
-**Needs:** Windows 10/11 and Node.js 18+. The window watcher compiles with the C# compiler that ships with Windows (.NET Framework 4).
+**Needs:** Windows 10/11 and Node.js 18+. Mac isn't supported yet, and PRs to add it are welcome. The window watcher compiles with the C# compiler that ships with Windows (.NET Framework 4).
 
 **Run:** double-click `start.cmd`. The first run installs Electron and builds `helper\winwatch.exe`. Quit from the tray icon.
 
