@@ -8,9 +8,13 @@ Made by Nikhil Shankar ([@heyits-nick](https://github.com/heyits-nick)).
 
 ![Clawd Companion demo: jetpack minimize, slam-dunk close and air hockey, then a grid of 16 more: Super Saiyan, getting weak, Claude alert, surfing, typing along, thinking, working, compacting, limit wall, energy drink, window resize, old age, angry, hoops, weather and chilling](docs/demo.gif)
 
-**Needs:** Windows 10/11 and Node.js 18+. Mac isn't supported yet, and PRs to add it are welcome. The window watcher compiles with the C# compiler that ships with Windows (.NET Framework 4).
+**Needs:** Node.js 18+, and Windows 10/11 or macOS (not every feature runs on Mac yet, see below). On Windows the window watcher compiles with the C# compiler that ships with Windows (.NET Framework 4).
 
-**Run:** double-click `start.cmd`. The first run installs Electron and builds `helper\winwatch.exe`. Quit from the tray icon.
+**Run on Windows:** double-click `start.cmd`. The first run installs Electron and builds `helper\winwatch.exe`. Quit from the tray icon.
+
+**Run on Mac:** in Terminal, run `./start.sh` from this folder. The first run installs Electron. Quit from the menu bar icon.
+
+**On Mac:** the Claude sidekick (alerts, usage, the three buttons, opening threads), dragging and parking it, the games, weather, the idle animations and the charger animations all run there. Reacting to windows (minimize, close, resize), typing along with you, surfing when you open Chrome, and starting dictation for you are Windows-only for now (on Mac the mic button opens a new chat, then you click the mic). Mac support is new and hasn't been tried on a real Mac yet: an automated Mac check makes sure it installs, starts and draws every animation. If something looks off, open an issue with `clawd.log` from this folder. PRs that bring the rest to Mac are very welcome.
 
 | You do | It does |
 |---|---|
@@ -31,14 +35,14 @@ Made by Nikhil Shankar ([@heyits-nick](https://github.com/heyits-nick)).
 ### Buttons beside it
 Three small buttons fade in when your mouse is near:
 - **New chat**: opens a new Claude chat in the Claude app.
-- **Mic**: opens a new chat and starts Claude's own dictation (Ctrl+D). Claude has no way to start *voice mode* from outside the app, so this is dictation. The keys are sent only if the Claude app is in front at that moment.
+- **Mic**: opens a new chat and starts Claude's own dictation (Ctrl+D). Claude has no way to start *voice mode* from outside the app, so this is dictation. The keys are sent only if the Claude app is in front at that moment. On Mac it opens the new chat and you click the mic.
 - **Threads**: your recent Claude Code sessions. Opens them in the Claude app (`claude://resume?session=…`) or in a terminal (`claude --resume …`); pick under *Open threads in*.
 
 ### Claude Code integration (clawd-bridge mod)
 The `clawd-bridge` mod sends Claude Code events to the critter over `127.0.0.1:47321`, and nothing leaves your machine. Install it once:
 
 ```
-claude plugin marketplace add <path-to-this-repo>\clawd-bridge
+claude plugin marketplace add <path-to-this-repo>/clawd-bridge
 claude plugin install clawd-bridge@clawd-companion
 ```
 
@@ -70,7 +74,7 @@ Weather uses [Open-Meteo](https://open-meteo.com) (no API key). The location is 
 - Preview any action offscreen to PNGs: `npx electron . --test=dunk --times=0.5,1,2 --out=shots/dunk`
 
 ## Contributing
-Want to improve it or add a feature (a new animation, a game, Mac/Linux support, more Claude events)? Pull requests are welcome, and I'd be happy to look into them. For something big, open an issue first so we can talk it through. To add an animation, follow `CONTRACT.md` and preview it with the `--test` command above.
+Want to improve it or add a feature (a new animation, a game, the window reactions and typing on Mac, Linux support, more Claude events)? Pull requests are welcome, and I'd be happy to look into them. For something big, open an issue first so we can talk it through. To add an animation, follow `CONTRACT.md` and preview it with the `--test` command above.
 
 If you use it or like it, don't forget to star the repo ⭐
 

@@ -1,0 +1,42 @@
+# Mac check: nobody here has a Mac, so a GitHub Mac runner makes sure the app installs, starts,
+# stays running and draws every animation. It can't judge how things look; the screenshots are uploaded for that.
+name: Mac check
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Start the app with start.sh and check it stays running
+        run: |
+          ./start.sh
+          sleep 25
+          echo "--- clawd.log ---"; cat clawd.log
+          pgrep -f "node_modules/electron" > /dev/null || { echo "The app is not running"; exit 1; }
+          mkdir -p shots
+          screencapture -x shots/screen.png || echo "screencapture not allowed on this runner"
+          pkill -f "node_modules/electron" || true
+      - name: Draw every animation headless
+        run: |
+          for a in dunk jetpack magneto saiyan oldage surf typing angry thinking working notify compact quota quotawall energy chill weather hoops airhockey; do
+            ./node_modules/electron/dist/Electron.app/Contents/MacOS/Electron . --test=$a --times=1.5 --out=shots >> render.log 2>&1 || true
+          done
+          grep -E "wrote|TEST ERROR|\[renderer\]" render.log || true
+          if grep -q "TEST ERROR" render.log; then exit 1; fi
+          test "$(ls shots/*-1.5.png | wc -l)" -eq 19
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-shots
+          path: |
+            shots
+            clawd.log
+            render.log

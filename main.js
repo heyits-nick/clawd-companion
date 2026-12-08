@@ -1,4 +1,4 @@
-const { app, BrowserWindow, screen, ipcMain, Tray, Menu, nativeImage, globalShortcut, shell } = require('electron');
+const { app, BrowserWindow, screen, ipcMain, Tray, Menu, nativeImage, globalShortcut, shell, powerMonitor } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -9,6 +9,7 @@ const arg = (k) => { const a = process.argv.find(s => s.startsWith('--' + k + '=
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required'); // arcade sounds without a click first
 const TEST = arg('test'); // dev: render an action offscreen to PNGs, see CONTRACT.md
 const PORT = 47321; // the clawd-bridge mod POSTs Claude events here
+const WIN = process.platform === 'win32', MAC = process.platform === 'darwin'; // the window watcher (helper/) is Windows-only
 let win, tray, helper, info, bounds;
 
 // ---------- settings (persisted in userData/settings.json) ----------
@@ -26,15 +27,17 @@ function setSetting(k, v) { saveSettings({ [k]: v }); send('settings', { [k]: v 
 
 function overlay() {
   const d = screen.getPrimaryDisplay(); // shortcut: primary monitor only, add one overlay per display if needed
-  bounds = d.bounds;
+  bounds = MAC ? d.workArea : d.bounds; // macOS keeps windows below the menu bar, so cover just the work area there
   const wa = d.workArea;
   info = { width: bounds.width, height: bounds.height - 1, workArea: { x: wa.x - bounds.x, y: wa.y - bounds.y, width: wa.width, height: wa.height }, test: null, settings };
   win = new BrowserWindow({
     x: bounds.x, y: bounds.y, width: info.width, height: info.height, // -1px so Windows doesn't treat it as fullscreen
     transparent: true, frame: false, resizable: false, movable: false, skipTaskbar: true, focusable: false,
     hasShadow: false, show: false, alwaysOnTop: true, backgroundColor: '#00000000',
+    acceptFirstMouse: true, // macOS: the overlay is never active, so without this every first click would be swallowed
     webPreferences: { preload: path.join(__dirname, 'preload.js') }
   });
+  if (MAC) win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); // every Space and over full-screen apps; also hides the Dock icon
   win.setAlwaysOnTop(true, 'screen-saver');
   win.setIgnoreMouseEvents(true, { forward: true });
   win.webContents.once('did-finish-load', () => { pageReady = true; for (const [ch, d] of early.splice(0)) win.webContents.send(ch, d); });
@@ -123,12 +126,19 @@ const ago = (ms) => { const m = Math.round((Date.now() - ms) / 60000); return m 
 function openThread(s) {
   if (!s || !/^[0-9a-f-]{8,64}$/i.test(String(s.id || ''))) return openClaude('claude://claude.ai/new');
   const cwd = s.cwd && fs.existsSync(s.cwd) ? s.cwd : os.homedir();
-  if (settings.threadOpen === 'terminal') {
+  if (settings.threadOpen === 'terminal' && WIN) {
     // id is validated hex/dashes above, so it is safe on the command line
     const p = spawn('cmd.exe', ['/c', 'start', '', 'cmd', '/k', `claude --resume ${s.id}`], { cwd, detached: true, stdio: 'ignore', windowsHide: true });
     p.on('error', (e) => console.log('terminal open failed', e.message)); p.unref();
+  } else if (settings.threadOpen === 'terminal' && MAC) {
+    // Terminal runs a .command file in a new window; only the folder needs quoting (the id is validated above)
+    const f = path.join(os.tmpdir(), `clawd-resume-${s.id}.command`);
+    try { fs.writeFileSync(f, `#!/bin/sh\ncd ${shq(cwd)} && claude --resume ${s.id}\n`, { mode: 0o755 }); fs.chmodSync(f, 0o755); } catch (e) { return console.log('terminal open failed', e.message); }
+    const p = spawn('open', ['-a', 'Terminal', f], { detached: true, stdio: 'ignore' });
+    p.on('error', (e) => console.log('terminal open failed', e.message)); p.unref();
   } else openAppSession(s);
 }
+const shq = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`; // POSIX single-quote a value for sh
 // claude://resume?session=<uuid> is the app's own (undocumented) route that opens a CLI/Code session in its Code tab.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function openAppSession(s) { openClaude(UUID.test(s.id) ? 'claude://resume?session=' + s.id : 'claude://code/new'); }
@@ -138,7 +148,7 @@ function openAppSession(s) { openClaude(UUID.test(s.id) ? 'claude://resume?sessi
 let fgExe = '';
 function voice() {
   openClaude('claude://claude.ai/new');
-  if (!helper) return;
+  if (!helper) return send('sys', { t: 'say', text: 'Click the mic in Claude 🎙' }); // no watcher (Mac) to press the dictation key
   const t0 = Date.now(); let seen = 0;
   const iv = setInterval(() => {
     const now = Date.now();
@@ -200,6 +210,13 @@ function startHelper() {
   });
   helper.on('exit', (c) => console.log('helper exited', c));
 }
+// Off Windows there is no watcher, but Electron's own power events still drive the charger animations.
+function watchPower() {
+  const ac = (on) => send('sys', { t: 'power', ac: on });
+  ac(!powerMonitor.isOnBatteryPower());
+  powerMonitor.on('on-ac', () => ac(true));
+  powerMonitor.on('on-battery', () => ac(false));
+}
 
 ipcMain.on('info', (e) => { e.returnValue = info; });
 ipcMain.on('capture', (e, on, modal) => {
@@ -254,7 +271,7 @@ app.whenReady().then(() => {
   tray = new Tray(trayIcon());
   tray.setToolTip('Clawd Companion');
   tray.setContextMenu(Menu.buildFromTemplate(menuItems()));
-  startHelper();
+  if (WIN) startHelper(); else watchPower();
   startServer();
 });
 app.on('will-quit', () => { globalShortcut.unregisterAll(); if (helper) helper.kill(); });
